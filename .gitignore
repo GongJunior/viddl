@@ -15,6 +15,10 @@ ffmpeg/
 # data
 vids/
 secrets/
+.env
 
 # fiddle
 jnk.py
+
+# ai
+agent_notes/
