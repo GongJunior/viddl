@@ -11,6 +11,39 @@ Should do the following:
 [ytdl docs for python](https://github.com/yt-dlp/yt-dlp?tab=readme-ov-file#embedding-yt-dlp)
 [ytdl cli options](https://github.com/yt-dlp/yt-dlp?tab=readme-ov-file#usage-and-options)
 
+## Container paths
+
+The container uses `/ffmpeg/bin` for ffmpeg, `/app/vids` for downloads, and
+`/app/logs/error.log` for yt-dlp errors. Mount `/app/vids` and `/app/logs` as
+host or named volumes to retain downloads and logs. Mount the runtime settings
+file at `/app/secrets/appsettings.json`; it is intentionally not copied into
+the image.
+
+For example:
+
+```sh
+docker run \
+  -v viddl-videos:/app/vids \
+  -v viddl-logs:/app/logs \
+  -v /host/path/appsettings.json:/app/secrets/appsettings.json:ro \
+  -p 8000:8000 \
+  viddl
+```
+
+When running the downloader as a local script (outside the container), the
+`ffmpg`, `local_vid_storage`, and `error_log` paths come from
+`secrets/appsettings.json`.
+
+The CLI uses yt-dlp's normal terminal output. A future API download worker can
+create `DL(..., headless=True)` to suppress downloader console output and log
+warnings, errors, per-URL start and completion status, and per-file transfer
+events to `error_log`. A transfer's first `downloading` event records its start;
+`finished` can also mean the file already existed and occurs before
+post-processing. Some failures occur before any transfer hook fires. A
+successful per-URL status means yt-dlp returned successfully; it does not
+necessarily mean a new file was downloaded. The API download endpoint is
+currently a stub.
+
 ## Next Steps
 - add cookie access for specific sites
     - download firefox

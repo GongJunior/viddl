@@ -12,9 +12,11 @@ RUN tar -xvJf ffmpeg.tar.xz --strip-components=1 && rm ffmpeg.tar.xz
 
 # Application setup
 COPY . /app
-COPY ./secrets/appsettings_prod.json /app/secrets/appsettings.json
+RUN mkdir -p /app/secrets
 WORKDIR /app
 ENV UV_NO_DEV=1
+ENV VIDDL_CONTAINER=1
+VOLUME ["/app/vids", "/app/logs", "/app/secrets"]
 RUN uv sync --locked
 CMD [ "uv", "run", "fastapi", "run", \
     "--host", "0.0.0.0", \

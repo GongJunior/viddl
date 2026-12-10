@@ -1,5 +1,6 @@
 import subprocess
 import json
+import os
 import re
 import time
 import uuid
@@ -11,6 +12,12 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.orm import Session
 from sqlalchemy import Engine, String, Float, Text
 from sqlalchemy import select, and_
+
+CONTAINER_PATHS = {
+    "ffmpg": "/ffmpeg/bin",
+    "error_log": "/app/logs/error.log",
+    "local_vid_storage": "/app/vids",
+}
 
 
 class Base(DeclarativeBase):
@@ -54,8 +61,19 @@ def get_appsettings() -> dict:
         return data
 
 
+def get_runtime_paths(settings: dict) -> dict[str, str]:
+    if os.environ.get("VIDDL_CONTAINER") == "1":
+        return CONTAINER_PATHS.copy()
+
+    return {
+        "ffmpg": settings.get("ffmpg", "./ffmpeg/bin"),
+        "error_log": settings.get("error_log", "./logs/error.log"),
+        "local_vid_storage": settings.get("local_vid_storage", "./vids"),
+    }
+
+
 def get_local_storage() -> str:
-    return get_appsettings().get("local_vid_storage", "./vids")
+    return get_runtime_paths(get_appsettings())["local_vid_storage"]
 
 
 def get_db(with_echo: bool = False) -> Engine:
