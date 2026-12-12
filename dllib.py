@@ -66,7 +66,13 @@ output_options = {"local": "./vids", "onedrive": move_to_onedrive, "3b": move_to
 
 class DL:
     def __init__(
-        self, urls: list[str], output_option: str, run_as_test: bool, *, headless: bool = False
+        self,
+        urls: list[str],
+        output_option: str,
+        run_as_test: bool,
+        *,
+        headless: bool = False,
+        cookie_file: Path | None = None,
     ) -> None:
         self._ignore_errors = "only_download"
 
@@ -74,6 +80,7 @@ class DL:
         self.output_option = output_option
         self.run_as_test = run_as_test
         self.headless = headless
+        self.cookie_file = cookie_file
         self.appsettings: dict = appdata.get_appsettings()
         self.runtime_paths = appdata.get_runtime_paths(self.appsettings)
         self.ffmpeg_path = self._get_ffmpeg_path()
@@ -149,6 +156,8 @@ class DL:
             "paths": {"home": self._local_storage},
             "ffmpeg_location": self.ffmpeg_path,
         }
+        if self.cookie_file:
+            opts["cookiefile"] = str(self.cookie_file)
         if self.logger:
             opts.update({"logger": self.logger, "quiet": True, "noprogress": True})
         return opts
@@ -169,6 +178,8 @@ class DL:
         
         def get_simple_cookie_options() -> dict:
             optns = self._get_dl_options()
+            if self.cookie_file:
+                return optns
             tuple_parts = self.appsettings["cookie_templates"]["generic"]
             optns["cookiesfrombrowser"] = tuple([None if p == "" else p for p in tuple_parts])
             return optns
