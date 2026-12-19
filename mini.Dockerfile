@@ -13,6 +13,9 @@ RUN mkdir -p /app/secrets
 WORKDIR /app
 ENV UV_NO_DEV=1
 ENV VIDDL_CONTAINER=1
-VOLUME ["/app/vids", "/app/logs", "/app/secrets"]
+VOLUME ["/app/vids", "/app/logs", "/app/secrets", "/app/data"]
 RUN uv sync --locked
-CMD [ "uv", "run", "/app/api.py" ]
+CMD [ "uv", "run", "fastapi", "run", \
+    "--host", "0.0.0.0", \
+    "--port", "8000", \
+    "/app/api.py" ]
