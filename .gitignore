@@ -15,6 +15,7 @@ ffmpeg/
 # data
 vids/
 secrets/
+data/
 .env
 
 # fiddle

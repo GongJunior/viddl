@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import urlparse
 import datetime
 import os
@@ -13,13 +14,14 @@ class HeadlessYoutubeDL:
         self.error_log = Path(error_log)
         self.error_log.parent.mkdir(parents=True, exist_ok=True)
         self.error_log.touch(exist_ok=True)
+        self.final_filename: str | None = None
 
     def _log(self, level: str, message: str) -> None:
         with self.error_log.open("a", encoding="utf-8") as f:
             f.write(f"{datetime.datetime.now()} - {level}: {message}\n")
 
-    def debug(self, message: str) -> None:
-        pass
+    def debug(self, _message: str) -> None:
+        del _message
 
     def info(self, message: str) -> None:
         self._log("INFO", message)
@@ -45,6 +47,8 @@ class HeadlessYoutubeDL:
                     self.info(f"Transfer started: {filename}")
                 elif status == "finished":
                     started.discard(filename)
+                    if filename != "(unknown file)":
+                        self.final_filename = Path(filename).name
                     self.info(f"Transfer finished: {filename}")
                 elif status == "error":
                     started.discard(filename)
@@ -87,14 +91,16 @@ class DL:
         self._local_storage = self.runtime_paths["local_vid_storage"]
         self.error_log = self.runtime_paths["error_log"]
         self.logger = HeadlessYoutubeDL(self.error_log) if headless else None
+        self.final_download_name: str | None = None
+        self.download_succeeded = True
 
-    def download_video(self) -> None:
+    def download_video(self) -> bool:
         if not self.headless:
             print(f"{datetime.datetime.now()} - Stating downloads...")
 
         if self.run_as_test:
             self._dl_test(self.urls, self.output_option)
-            return
+            return True
 
         non_standard_urls = self._handle_non_standard_urls(self.urls)
         standard_urls = [u for u in self.urls if u not in non_standard_urls]
@@ -103,10 +109,13 @@ class DL:
                 print(f"\n{datetime.datetime.now()} - Running standard extractor urls")
             self.dl_vids_w_options(standard_urls, self._get_dl_options())
 
+        if self.logger:
+            self.final_download_name = self.logger.final_filename
         if not self.headless:
             print(f"\n{datetime.datetime.now()} - Finished attempting urls")
+        return self.download_succeeded
 
-    def dl_vids_w_options(self, urls: list[str], options: dict) -> None:
+    def dl_vids_w_options(self, urls: list[str], options: dict) -> bool:
         if self.logger:
             for url in urls:
                 host = urlparse(url).hostname or "(unknown host)"
@@ -115,24 +124,27 @@ class DL:
                     *options.get("progress_hooks", []), self.logger.progress_hook()
                 ]}
                 try:
-                    with YoutubeDL(url_options) as ydl:
+                    with YoutubeDL(cast(Any, url_options)) as ydl:
                         result = ydl.download([url])
                 except Exception as e:
                     self.logger.error(f"Download failed for {host}: {e}")
                     raise
                 if result:
                     self.logger.error(f"Download failed for {host} (yt-dlp exit code {result})")
+                    self.download_succeeded = False
                 else:
                     self.logger.info(f"yt-dlp completed successfully for {host}")
-            return
+            return self.download_succeeded
 
-        with YoutubeDL(options) as ydl:
+        with YoutubeDL(cast(Any, options)) as ydl:
             try:
                 ydl.download(urls)
                 # output_options[output_option]()
 
             except Exception as e:
                 print(f"{datetime.datetime.now()} - An processing error occurred: {e}")
+                self.download_succeeded = False
+        return self.download_succeeded
 
     def _get_ffmpeg_path(self) -> str:
         path = Path(self.runtime_paths["ffmpg"])
@@ -194,7 +206,7 @@ class DL:
         for special_case in special_cases.keys():
             special_urls = [
                 u
-                for u in self.urls
+                for u in urls
                 if urlparse(u).netloc in self.appsettings[special_case]
             ]
 

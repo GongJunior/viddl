@@ -15,7 +15,9 @@ Should do the following:
 
 The container uses `/ffmpeg/bin` for ffmpeg, `/app/vids` for downloads, and
 `/app/logs/error.log` for yt-dlp errors. Mount `/app/vids` and `/app/logs` as
-host or named volumes to retain downloads and logs. Mount the runtime settings
+host or named volumes to retain downloads and logs. API request records are
+stored in `/app/data/download_jobs.sqlite3`; mount `/app/data` to persist them.
+Mount the runtime settings
 file at `/app/secrets/appsettings.json`; it is intentionally not copied into
 the image.
 
@@ -25,6 +27,7 @@ For example:
 docker run \
   -v viddl-videos:/app/vids \
   -v viddl-logs:/app/logs \
+  -v viddl-data:/app/data \
   -v /host/path/appsettings.json:/app/secrets/appsettings.json:ro \
   -p 8000:8000 \
   viddl
@@ -42,7 +45,9 @@ events to `error_log`. A transfer's first `downloading` event records its start;
 post-processing. Some failures occur before any transfer hook fires. A
 successful per-URL status means yt-dlp returned successfully; it does not
 necessarily mean a new file was downloaded. The API download endpoint is
-currently a stub.
+queued and processed by a single background worker. API job state is currently
+kept in memory, and its public endpoints are documented in
+`agent_notes/api-architecture.md`.
 
 ## Next Steps
 - add cookie access for specific sites
